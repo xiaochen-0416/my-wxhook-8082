@@ -64,6 +64,29 @@ jobs:
       - name: Build release APK
         run: gradle assembleRelease --no-daemon --stacktrace
 
+      - name: Sign APK with apksigner
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          if "$APKSIGNER" verify "$APK" >/dev/null 2>&1; then
+            echo "APK already signed"
+          else
+            "$APKSIGNER" sign \
+              --ks "$MYHOOK_KEYSTORE_FILE" \
+              --ks-pass "pass:$MYHOOK_STORE_PASSWORD" \
+              --key-pass "pass:$MYHOOK_KEY_PASSWORD" \
+              --ks-key-alias "$MYHOOK_KEY_ALIAS" \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "$APK.tmp" "$APK"
+            mv "$APK.tmp" "$APK"
+          fi
+          "$APKSIGNER" verify --verbose "$APK"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
