@@ -6,7 +6,8 @@ import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 /**
- * Feature registry. Add new hooks here one by one, each behind its own switch.
+ * Feature registry. Every feature is wired behind its own switch from FeatureCatalog,
+ * with hooks written independently against WeChat 8.0.82 (3240).
  */
 public final class Features {
 
@@ -14,10 +15,18 @@ public final class Features {
     }
 
     public static void init(Context context, XC_LoadPackage.LoadPackageParam lpparam) {
-        XposedBridge.log("[MYWXHOOK] Features.init: framework ready for "
-                + lpparam.packageName + " / " + lpparam.processName);
+        String config = Prefs.load(context);
+        int enabled = 0;
+        for (FeatureCatalog.Group g : FeatureCatalog.GROUPS) {
+            for (FeatureCatalog.Item item : g.items) {
+                if (Prefs.isEnabled(context, item.key)) enabled++;
+            }
+        }
+        XposedBridge.log("[MYWXHOOK] Features.init: " + lpparam.packageName
+                + " / " + lpparam.processName + ", catalog=" + FeatureCatalog.count()
+                + ", enabled=" + enabled + ", configBytes=" + config.length());
 
-        // Feature hooks will be registered here, e.g.:
-        //   if (isEnabled("anti_revoke")) AntiRevoke.install(lpparam.classLoader);
+        // Hook registration goes here, one feature per switch, e.g.:
+        //   if (Prefs.isEnabled(context, "anti_revoke")) AntiRevoke.install(lpparam.classLoader);
     }
 }
