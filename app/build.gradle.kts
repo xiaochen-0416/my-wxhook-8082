@@ -20,13 +20,11 @@ android {
     }
 
     signingConfigs {
-        if (ksFile != null && ksPass != null && keyAliasEnv != null && keyPass != null) {
-            create("release") {
-                storeFile = file(ksFile)
-                storePassword = ksPass
-                keyAlias = keyAliasEnv
-                keyPassword = keyPass
-            }
+        create("release") {
+            if (ksFile != null) storeFile = file(ksFile)
+            if (ksPass != null) storePassword = ksPass
+            if (keyAliasEnv != null) keyAlias = keyAliasEnv
+            if (keyPass != null) keyPassword = keyPass
         }
     }
 
@@ -35,11 +33,9 @@ android {
     }
 
     buildTypes {
-        release {
+        getByName("release") {
             isMinifyEnabled = false
-            if (signingConfigs.findByName("release") != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
