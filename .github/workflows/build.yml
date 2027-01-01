@@ -1,0 +1,61 @@
+name: Build MyWxHook
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Gradle 8.9
+        run: |
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP/gradle"
+          echo "$RUNNER_TEMP/gradle/gradle-8.9/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MYHOOK_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MYHOOK_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MYHOOK_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MYHOOK_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing signing secrets: MYHOOK_KEYSTORE_BASE64 / MYHOOK_STORE_PASSWORD / MYHOOK_KEY_ALIAS / MYHOOK_KEY_PASSWORD"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/myhook.jks"
+          echo "MYHOOK_KEYSTORE_FILE=$RUNNER_TEMP/myhook.jks" >> "$GITHUB_ENV"
+          echo "MYHOOK_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "MYHOOK_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "MYHOOK_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mywxhook-release
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

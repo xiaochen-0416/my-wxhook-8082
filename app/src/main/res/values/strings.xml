@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">我的微信 Hook</string>
+    <string name="module_desc">独立编写的微信 8.0.82 Hook 模块骨架</string>
+</resources>
